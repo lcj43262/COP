@@ -1,16 +1,13 @@
+transcript off
 onbreak {quit -force}
 onerror {quit -force}
+transcript on
 
-asim -t 1ps +access +r +m+inst_ram -L xil_defaultlib -L xpm -L blk_mem_gen_v8_4_2 -L unisims_ver -L unimacro_ver -L secureip -O5 xil_defaultlib.inst_ram xil_defaultlib.glbl
-
-do {wave.do}
-
-view wave
-view structure
+asim +access +r +m+inst_ram  -L xpm -L blk_mem_gen_v8_4_7 -L xil_defaultlib -L unisims_ver -L unimacro_ver -L secureip -O5 xil_defaultlib.inst_ram xil_defaultlib.glbl
 
 do {inst_ram.udo}
 
-run -all
+run 1000ns
 
 endsim
 

@@ -2,12 +2,14 @@ module mycpu_top(
     input  wire        clk,
     input  wire        resetn,
     // inst sram interface
-    output wire        inst_sram_we,
+    output wire        inst_sram_en,
+    output wire [ 3:0] inst_sram_we,
     output wire [31:0] inst_sram_addr,
     output wire [31:0] inst_sram_wdata,
     input  wire [31:0] inst_sram_rdata,
     // data sram interface
-    output wire        data_sram_we,
+    output wire        data_sram_en,
+    output wire [ 3:0] data_sram_we,
     output wire [31:0] data_sram_addr,
     output wire [31:0] data_sram_wdata,
     input  wire [31:0] data_sram_rdata,
@@ -52,6 +54,7 @@ wire [31:0] rkd_value;
 wire [31:0] imm;
 wire [31:0] br_offs;
 wire [31:0] jirl_offs;
+wire        rj_eq_rd;
 
 wire [ 5:0] op_31_26;
 wire [ 3:0] op_25_22;
@@ -111,6 +114,7 @@ wire [31:0] alu_src2   ;
 wire [31:0] alu_result ;
 
 wire [31:0] mem_result;
+wire [31:0] final_result;
 
 assign seq_pc       = pc + 3'h4;
 assign nextpc       = br_taken ? br_target : seq_pc;
@@ -124,7 +128,8 @@ always @(posedge clk) begin
     end
 end
 
-assign inst_sram_we    = 1'b0;
+assign inst_sram_en    = valid;
+assign inst_sram_we    = 4'b0000;
 assign inst_sram_addr  = pc;
 assign inst_sram_wdata = 32'b0;
 assign inst            = inst_sram_rdata;
@@ -255,7 +260,8 @@ alu u_alu(
     .alu_result (alu_result)
     );
 
-assign data_sram_we    = mem_we && valid;
+assign data_sram_en    = (res_from_mem || mem_we) && valid;
+assign data_sram_we    = {4{mem_we && valid}};
 assign data_sram_addr  = alu_result;
 assign data_sram_wdata = rkd_value;
 
@@ -268,7 +274,7 @@ assign rf_wdata = final_result;
 
 // debug info generate
 assign debug_wb_pc       = pc;
-assign debug_wb_rf_wen   = {4{rf_we}};
+assign debug_wb_rf_we    = {4{rf_we}};
 assign debug_wb_rf_wnum  = dest;
 assign debug_wb_rf_wdata = final_result;
 
