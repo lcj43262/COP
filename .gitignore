@@ -1,0 +1,54 @@
+# Vivado local state and generated project output
+.Xil/
+*.cache/
+*.gen/
+*.hw/
+*.ip_user_files/
+*.runs/
+*.sim/
+*.srcs/
+**/run_vivado/project/
+**/testbench/project/
+
+# Vivado reports, journals, checkpoints, and bitstreams
+*.jou
+*.log
+*.pb
+*.str
+*.wdb
+*.dcp
+*.bit
+*.ltx
+vivado_pid*.str
+webtalk*.xml
+webtalk*.html
+usage_statistics_webtalk.*
+
+# Simulation output
+xsim.dir/
+work/
+transcript
+*.vcd
+*.fst
+
+# Functional-test and trace output
+/mycpu_env/func/obj/
+/mycpu_env/gettrace/gettrace.sim/
+/mycpu_env/gettrace/golden_trace.txt
+
+# Native build output
+*.o
+*.a
+*.elf
+*.bin
+
+# Editor and operating-system files
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+.DS_Store
+Thumbs.db
+
+# Keep source inputs such as *.xci, *.coe, *.mif, *.xdc, and *.tcl tracked.
