@@ -103,26 +103,17 @@ module mycpu_top(
         .ms_to_ws_valid(ms_to_ws_valid),
         .ms_to_ws_bus(ms_to_ws_bus)
     );
-
-    // Temporary WB logic; this will move into WB_stage later.
-    wire        ws_gr_we;
-    wire [ 4:0] ws_dest;
-    wire [31:0] ws_result;
-    wire [31:0] ws_pc;
-    wire        rf_we;
-    wire [ 4:0] rf_waddr;
-    wire [31:0] rf_wdata;
-
-    assign {ws_gr_we, ws_dest, ws_result, ws_pc} = ms_to_ws_bus;
-    assign ws_allowin = 1'b1;
-    assign rf_we       = ws_gr_we && ms_to_ws_valid;
-    assign rf_waddr    = ws_dest;
-    assign rf_wdata    = ws_result;
-    assign ws_to_rf_bus = {rf_we, rf_waddr, rf_wdata};
-
-    assign debug_wb_pc       = ws_pc;
-    assign debug_wb_rf_we    = {4{rf_we}};
-    assign debug_wb_rf_wnum  = rf_waddr;
-    assign debug_wb_rf_wdata = rf_wdata;
-
+    // WB stage
+    WB_stage u_wb_stage(
+        .clk(clk),
+        .reset(reset),
+        .ws_allowin(ws_allowin),
+        .ms_to_ws_valid(ms_to_ws_valid),
+        .ms_to_ws_bus(ms_to_ws_bus),
+        .ws_to_rf_bus(ws_to_rf_bus),
+        .debug_wb_pc(debug_wb_pc),
+        .debug_wb_rf_we(debug_wb_rf_we),
+        .debug_wb_rf_wnum(debug_wb_rf_wnum),
+        .debug_wb_rf_wdata(debug_wb_rf_wdata)
+    );
 endmodule
