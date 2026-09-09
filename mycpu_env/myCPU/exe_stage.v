@@ -1,0 +1,102 @@
+`include "mycpu_head.v"
+
+module EXE_stage(
+    input wire clk,
+    input wire reset,
+    // allowin
+    input wire ms_allowin,
+    output wire es_allowin,
+    // from ID stage
+    input  wire ds_to_es_valid,
+    input  wire [`DS_TO_ES_BUS_WD-1:0] ds_to_es_bus,
+    // to MEM stage
+    output wire es_to_ms_valid,
+    output wire [`ES_TO_MS_BUS_WD-1:0] es_to_ms_bus,
+    // data SRAM interface
+    output wire data_sram_en,
+    output wire [ 3:0] data_sram_we,
+    output wire [31:0] data_sram_addr,
+    output wire [31:0] data_sram_wdata
+);
+
+    reg es_valid;
+    wire es_ready_go;
+    reg  [`DS_TO_ES_BUS_WD-1:0] ds_to_es_bus_r;
+
+    assign es_ready_go    = 1'b1;
+    assign es_allowin     = !es_valid || es_ready_go && ms_allowin;
+    assign es_to_ms_valid = es_valid && es_ready_go;
+
+    always @(posedge clk) begin
+        if (reset) begin
+            es_valid <= 1'b0;
+        end
+        else if (es_allowin) begin
+            es_valid <= ds_to_es_valid;
+        end
+
+        if (ds_to_es_valid && es_allowin) begin
+            ds_to_es_bus_r <= ds_to_es_bus;
+        end
+    end
+
+    wire [11:0] es_alu_op;
+    wire        es_load_op;
+    wire        es_src1_is_pc;
+    wire        es_src2_is_imm;
+    wire        es_src2_is_4;
+    wire        es_gr_we;
+    wire        es_mem_we;
+    wire [ 4:0] es_dest;
+    wire [31:0] es_imm;
+    wire [31:0] es_rj_value;
+    wire [31:0] es_rkd_value;
+    wire [31:0] es_pc;
+    wire        es_res_from_mem;
+
+    assign {
+        es_alu_op,
+        es_load_op,
+        es_src1_is_pc,
+        es_src2_is_imm,
+        es_src2_is_4,
+        es_gr_we,
+        es_mem_we,
+        es_dest,
+        es_imm,
+        es_rj_value,
+        es_rkd_value,
+        es_pc,
+        es_res_from_mem
+        } = ds_to_es_bus_r;
+
+    wire [31:0] alu_src1;
+    wire [31:0] alu_src2;
+    wire [31:0] alu_result;
+
+    assign alu_src1 = es_src1_is_pc  ? es_pc : es_rj_value;
+    assign alu_src2 = es_src2_is_4   ? 32'd4 :
+                      es_src2_is_imm ? es_imm : es_rkd_value;
+
+    alu u_alu(
+        .alu_op     (es_alu_op ),
+        .alu_src1   (alu_src1  ),
+        .alu_src2   (alu_src2  ),
+        .alu_result (alu_result)
+    );
+
+    assign data_sram_en    = (es_load_op || es_mem_we) && es_valid;
+    assign data_sram_we    = {4{es_mem_we && es_valid}};
+    assign data_sram_addr  = alu_result;
+    assign data_sram_wdata = es_rkd_value;
+
+    // 1+1+5+32+32 = 71
+    assign es_to_ms_bus = {
+        es_res_from_mem,
+        es_gr_we,
+        es_dest,
+        alu_result,
+        es_pc
+    };
+
+endmodule
