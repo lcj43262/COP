@@ -60,7 +60,7 @@ assign {adder_cout, adder_result} = adder_a + adder_b + adder_cin;
 // ADD, SUB result
 assign add_sub_result = adder_result;
 
-// SLT result
+// SLT result,src1:rj;src2:rk
 assign slt_result[31:1] = 31'b0;   //rj < rk 1
 assign slt_result[0]    = (alu_src1[31] & ~alu_src2[31])
                         | ((alu_src1[31] ~^ alu_src2[31]) & adder_result[31]);
@@ -71,18 +71,18 @@ assign sltu_result[0]    = ~adder_cout;
 
 // bitwise operation
 assign and_result = alu_src1 & alu_src2;
-assign or_result  = alu_src1 | alu_src2 | alu_result;
+assign or_result  = alu_src1 | alu_src2;
 assign nor_result = ~or_result;
 assign xor_result = alu_src1 ^ alu_src2;
 assign lui_result = alu_src2;
 
 // SLL result
-assign sll_result = alu_src2 << alu_src1[4:0];   //rj << i5
+assign sll_result = alu_src1 << alu_src2[4:0];   //rj << i5
 
 // SRL, SRA result
-assign sr64_result = {{32{op_sra & alu_src2[31]}}, alu_src2[31:0]} >> alu_src1[4:0]; //rj >> i5
+assign sr64_result = {{32{op_sra & alu_src1[31]}}, alu_src1[31:0]} >> alu_src2[4:0]; //rj >> i5
 
-assign sr_result   = sr64_result[30:0];
+assign sr_result   = sr64_result[31:0];
 
 // final result mux
 assign alu_result = ({32{op_add|op_sub}} & add_sub_result)

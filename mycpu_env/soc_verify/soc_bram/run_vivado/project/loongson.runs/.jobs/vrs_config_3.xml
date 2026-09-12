@@ -3,6 +3,9 @@
 	<Run Id="clk_pll_synth_1" LaunchDir="E:/Desktop/COP/COP_la/cdp_ede_local-master/mycpu_env/soc_verify/soc_bram/run_vivado/project/loongson.runs/clk_pll_synth_1" FlowId="Vivado_Synthesis" FromStepId="vivado" ToStepId="vivado"/>
 	<Parameters>
 		<Parameter Name="runs.monitorLSFJobs" Val="true" Type="bool"/>
+		<Parameter Name="runs.enableClusterConf" Val="true" Type="bool"/>
+		<Parameter Name="general.shortenLongPath" Val="true" Type="bool"/>
 	</Parameters>
+	<ProductInfo Name="vivado"/>
 </Runs>
 
