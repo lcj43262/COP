@@ -17,13 +17,16 @@ module IF_stage(
     );
     //if级 握 手 信 号
     reg fs_valid;
+    reg [31:0] fs_pc;
     wire fs_ready_go;
     wire fs_allowin;
     wire to_fs_valid;
+    wire br_taken; //跳 转 信 号
+    wire [31:0] br_target;//跳 转 地 址
     
     assign fs_ready_go = 1'b1; //可 以 传 输
     assign fs_allowin = !fs_valid || fs_ready_go && ds_allowin; //允 许 进 入
-    assign fs_to_ds_valid = fs_valid && fs_ready_go;
+    assign fs_to_ds_valid = fs_valid && fs_ready_go && !br_taken;
 
     always@(posedge clk)begin
         if(reset)begin
@@ -35,9 +38,6 @@ module IF_stage(
 
     wire [31:0] seq_pc; //顺 序 的 地 址
     wire [31:0] next_pc; //下 一 个 执 行 的 地 址， 可 能 会 跳 转
-    wire br_taken; //跳 转 信 号
-    wire [31:0] br_target;//跳 转 地 址
-
     assign {br_taken,br_target} = br_bus; //跳 转 信 号 传 递
     //pre-if stage
     assign to_fs_valid = ~reset;
@@ -45,8 +45,6 @@ module IF_stage(
     assign next_pc = (br_taken == 1 ) ? br_target :seq_pc;
 
     wire [31:0] fs_inst; //fs阶 段 的inst和pc,往 后 传 递
-    reg [31:0] fs_pc;
-    
     always@(posedge clk)begin
         if(reset)begin
             fs_pc <= 32'h1bfffffc;

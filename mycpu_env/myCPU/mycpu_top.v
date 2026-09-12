@@ -51,6 +51,8 @@ module mycpu_top(
     wire  ds_to_es_valid;
     wire [`DS_TO_ES_BUS_WD-1:0] ds_to_es_bus;
     wire [`WS_TO_RF_BUS_WD-1:0] ws_to_rf_bus;
+    wire [`ES_TO_DS_BUS_WD-1:0] es_to_ds_bus;
+    wire [`MS_TO_DS_BUS_WD-1:0] ms_to_ds_bus;
 
     ID_stage u_id_stage(
         .clk(clk),
@@ -59,6 +61,8 @@ module mycpu_top(
         .fs_to_ds_valid (fs_to_ds_valid),
         .fs_to_ds_bus(fs_to_ds_bus),
         .ws_to_rf_bus(ws_to_rf_bus),
+        .es_to_ds_bus(es_to_ds_bus),
+        .ms_to_ds_bus(ms_to_ds_bus),
 
         .ds_to_es_valid (ds_to_es_valid),
         .ds_to_es_bus(ds_to_es_bus),
@@ -81,6 +85,7 @@ module mycpu_top(
         .es_allowin(es_allowin),
         .es_to_ms_valid(es_to_ms_valid),
         .es_to_ms_bus(es_to_ms_bus),
+        .es_to_ds_bus(es_to_ds_bus),
         .data_sram_en(data_sram_en),
         .data_sram_we(data_sram_we),
         .data_sram_addr(data_sram_addr),
@@ -101,7 +106,8 @@ module mycpu_top(
         .data_sram_rdata(data_sram_rdata),
         .ms_allowin(ms_allowin),
         .ms_to_ws_valid(ms_to_ws_valid),
-        .ms_to_ws_bus(ms_to_ws_bus)
+        .ms_to_ws_bus(ms_to_ws_bus),
+        .ms_to_ds_bus(ms_to_ds_bus)
     );
     // WB stage
     WB_stage u_wb_stage(

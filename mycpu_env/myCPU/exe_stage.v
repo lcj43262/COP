@@ -12,6 +12,8 @@ module EXE_stage(
     // to MEM stage
     output wire es_to_ms_valid,
     output wire [`ES_TO_MS_BUS_WD-1:0] es_to_ms_bus,
+    // to ID stage
+    output wire [`ES_TO_DS_BUS_WD-1:0] es_to_ds_bus,
     // data SRAM interface
     output wire data_sram_en,
     output wire [ 3:0] data_sram_we,
@@ -97,6 +99,13 @@ module EXE_stage(
         es_dest,
         alu_result,
         es_pc
+    };
+
+    assign es_to_ds_bus = {
+        es_valid && es_gr_we,
+        es_load_op,
+        es_dest,
+        alu_result
     };
 
 endmodule

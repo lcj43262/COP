@@ -10,6 +10,9 @@ module ID_stage(
     input wire [`FS_TO_DS_BUS_WD-1 : 0] fs_to_ds_bus,
     //to rf :write back
     input wire [`WS_TO_RF_BUS_WD -1 :0] ws_to_rf_bus,
+    //from EXE and MEM stages
+    input wire [`ES_TO_DS_BUS_WD -1 :0] es_to_ds_bus,
+    input wire [`MS_TO_DS_BUS_WD -1 :0] ms_to_ds_bus,
     //to ex stage
     output wire ds_to_es_valid,
     output wire [`DS_TO_ES_BUS_WD -1 : 0 ] ds_to_es_bus,
@@ -26,9 +29,10 @@ module ID_stage(
 
     reg ds_valid;
     wire ds_ready_go;
+    wire load_hazard;
     reg [`FS_TO_DS_BUS_WD-1 : 0] fs_to_ds_bus_r;
 
-    assign ds_ready_go = 1'b1;
+    assign ds_ready_go = !load_hazard;
     assign ds_allowin = !ds_valid || ds_ready_go && es_allowin;
     assign ds_to_es_valid = ds_valid && ds_ready_go;
 
@@ -56,6 +60,8 @@ module ID_stage(
     wire gr_we;
     wire mem_we;
     wire src_reg_is_rd;
+    wire rj_re;
+    wire rkd_re;
     wire [4:0]dest;
     wire rj_eq_rd;
     wire [31:0]rj_value;
@@ -120,6 +126,14 @@ module ID_stage(
     wire rf_we ; //写 使 能
     wire [4:0] rf_waddr;
     wire [31:0] rf_wdata;
+
+    wire es_rf_we;
+    wire es_load_op;
+    wire [4:0] es_rf_waddr;
+    wire [31:0] es_forward_result;
+    wire ms_rf_we;
+    wire [4:0] ms_rf_waddr;
+    wire [31:0] ms_forward_result;
 
     assign op_31_26 = ds_inst[31:26];
     assign op_25_22 = ds_inst[25:22];
@@ -195,6 +209,16 @@ module ID_stage(
 
     assign src_reg_is_rd = inst_beq | inst_bne | inst_st_w;
 
+    assign rj_re = inst_add_w  | inst_sub_w | inst_slt   | inst_sltu |
+                   inst_nor    | inst_and   | inst_or    | inst_xor  |
+                   inst_slli_w | inst_srli_w| inst_srai_w| inst_addi_w |
+                   inst_ld_w   | inst_st_w  | inst_jirl  | inst_beq  |
+                   inst_bne;
+
+    assign rkd_re = inst_add_w | inst_sub_w | inst_slt  | inst_sltu |
+                    inst_nor   | inst_and   | inst_or   | inst_xor  |
+                    inst_st_w  | inst_beq   | inst_bne;
+
     assign src1_is_pc = inst_jirl | inst_bl;
 
     assign src2_is_imm = inst_slli_w |
@@ -224,6 +248,40 @@ module ID_stage(
         rf_wdata //31:0
         } = ws_to_rf_bus;
 
+    assign {
+        es_rf_we,
+        es_load_op,
+        es_rf_waddr,
+        es_forward_result
+    } = es_to_ds_bus;
+
+    assign {
+        ms_rf_we,
+        ms_rf_waddr,
+        ms_forward_result
+    } = ms_to_ds_bus;
+
+    // EXE > MEM > WB > register file
+    assign rj_value = (rj_re && (rj != 5'd0) && es_rf_we && !es_load_op && (rj == es_rf_waddr))
+                    ? es_forward_result
+                    : (rj_re && (rj != 5'd0) && ms_rf_we && (rj == ms_rf_waddr))
+                    ? ms_forward_result
+                    : (rj_re && (rj != 5'd0) && rf_we && (rj == rf_waddr))
+                    ? rf_wdata
+                    : rf_rdata1;
+
+    assign rkd_value = (rkd_re && (rf_raddr2 != 5'd0) && es_rf_we && !es_load_op && (rf_raddr2 == es_rf_waddr))
+                     ? es_forward_result
+                     : (rkd_re && (rf_raddr2 != 5'd0) && ms_rf_we && (rf_raddr2 == ms_rf_waddr))
+                     ? ms_forward_result
+                     : (rkd_re && (rf_raddr2 != 5'd0) && rf_we && (rf_raddr2 == rf_waddr))
+                     ? rf_wdata
+                     : rf_rdata2;
+
+    assign load_hazard = es_rf_we && es_load_op && (es_rf_waddr != 5'd0) &&
+                         ((rj_re  && (rj != 5'd0)       && (rj == es_rf_waddr)) ||
+                          (rkd_re && (rf_raddr2 != 5'd0) && (rf_raddr2 == es_rf_waddr)));
+
     regfile u_regfile(
         .clk (clk ),
         .raddr1 (rf_raddr1),
@@ -235,16 +293,13 @@ module ID_stage(
         .wdata (rf_wdata )
     );
 
-    assign rj_value = rf_rdata1;
-    assign rkd_value = rf_rdata2;
-
     assign rj_eq_rd = (rj_value == rkd_value);
     assign br_taken = ( inst_beq && rj_eq_rd
                     || inst_bne && !rj_eq_rd
                     || inst_jirl
                     || inst_bl
                     || inst_b
-    ) && ds_valid;
+                    ) && ds_valid && ds_ready_go;
     assign br_target = (inst_beq || inst_bne || inst_bl || inst_b) ? (ds_pc + br_offs) 
                                                                     : (rj_value + jirl_offs);
 
