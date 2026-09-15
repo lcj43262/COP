@@ -48,7 +48,8 @@ module EXE_stage(
     wire        es_src2_is_imm;
     wire        es_src2_is_4;
     wire        es_gr_we;
-    wire        es_mem_we;
+    wire [1:0]  es_mem_we;
+    wire [2:0]  es_ld_type;
     wire [ 4:0] es_dest;
     wire [31:0] es_imm;
     wire [31:0] es_rj_value;
@@ -64,6 +65,7 @@ module EXE_stage(
         es_src2_is_4,
         es_gr_we,
         es_mem_we,
+        es_ld_type,
         es_dest,
         es_imm,
         es_rj_value,
@@ -87,14 +89,22 @@ module EXE_stage(
         .alu_result (alu_result)
     );
 
-    assign data_sram_en    = (es_load_op || es_mem_we) && es_valid;
-    assign data_sram_we    = {4{es_mem_we && es_valid}};
+    assign data_sram_en    = (es_load_op || (es_mem_we != 2'b00)) && es_valid;
+    assign data_sram_we    = es_valid ?
+                             (es_mem_we == 2'b01 ? 4'b1111 :
+                              es_mem_we == 2'b10 ? (4'b0001 << alu_result[1:0]) :
+                              es_mem_we == 2'b11 ? (alu_result[1] ? 4'b1100 : 4'b0011) :
+                              4'b0000) : 4'b0000;
     assign data_sram_addr  = alu_result;
-    assign data_sram_wdata = es_rkd_value;
+    assign data_sram_wdata = (es_mem_we == 2'b01) ? es_rkd_value :
+                             (es_mem_we == 2'b10) ? {4{es_rkd_value[7:0]}} :
+                             (es_mem_we == 2'b11) ? {2{es_rkd_value[15:0]}} :
+                             32'b0;
 
-    // 1+1+5+32+32 = 71
+    // 1+3+1+5+32+32 = 74
     assign es_to_ms_bus = {
         es_res_from_mem,
+        es_ld_type,
         es_gr_we,
         es_dest,
         alu_result,

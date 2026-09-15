@@ -38,6 +38,7 @@ module MEM_stage(
     end
 
     wire        ms_res_from_mem;
+    wire [2:0]  ms_ld_type;
     wire        ms_gr_we;
     wire [ 4:0] ms_dest;
     wire [31:0] ms_alu_result;
@@ -45,13 +46,34 @@ module MEM_stage(
 
     assign {
         ms_res_from_mem,
+        ms_ld_type,
         ms_gr_we,
         ms_dest,
         ms_alu_result,
         ms_pc
         } = es_to_ms_bus_r;
+    wire [31:0] ms_load_result;
+    wire [1:0] ms_addr_low;
+    assign ms_addr_low = ms_alu_result[1:0];
+    assign ms_load_result = (ms_ld_type == 3'b001) ?
+                            (ms_addr_low == 2'b00 ? {{24{data_sram_rdata[7]}}, data_sram_rdata[7:0]} :
+                             ms_addr_low == 2'b01 ? {{24{data_sram_rdata[15]}}, data_sram_rdata[15:8]} :
+                             ms_addr_low == 2'b10 ? {{24{data_sram_rdata[23]}}, data_sram_rdata[23:16]} :
+                                                    {{24{data_sram_rdata[31]}}, data_sram_rdata[31:24]}) :
+                            (ms_ld_type == 3'b010) ?
+                            (ms_addr_low == 2'b00 ? {24'b0, data_sram_rdata[7:0]} :
+                             ms_addr_low == 2'b01 ? {24'b0, data_sram_rdata[15:8]} :
+                             ms_addr_low == 2'b10 ? {24'b0, data_sram_rdata[23:16]} :
+                                                    {24'b0, data_sram_rdata[31:24]}) :
+                            (ms_ld_type == 3'b011) ?
+                            (ms_addr_low[1] ? {{16{data_sram_rdata[31]}}, data_sram_rdata[31:16]} :
+                                               {{16{data_sram_rdata[15]}}, data_sram_rdata[15:0]}) :
+                            (ms_ld_type == 3'b100) ?
+                            (ms_addr_low[1] ? {16'b0, data_sram_rdata[31:16]} :
+                                               {16'b0, data_sram_rdata[15:0]}) :
+                            data_sram_rdata;
     wire [31:0] ms_result;
-    assign ms_result = ms_res_from_mem ? data_sram_rdata : ms_alu_result;
+    assign ms_result = ms_res_from_mem ? ms_load_result : ms_alu_result;
     //1+5+32+32
     assign ms_to_ws_bus = {
         ms_gr_we,
