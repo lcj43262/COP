@@ -43,6 +43,7 @@ module EXE_stage(
     end
 
     wire [11:0] es_alu_op;
+    wire [6:0] es_muldiv_op;
     wire        es_load_op;
     wire        es_src1_is_pc;
     wire        es_src2_is_imm;
@@ -58,6 +59,7 @@ module EXE_stage(
     wire        es_res_from_mem;
 
     assign {
+        es_muldiv_op,
         es_alu_op,
         es_load_op,
         es_src1_is_pc,
@@ -89,6 +91,21 @@ module EXE_stage(
         .alu_result (alu_result)
     );
 
+    wire signed [63:0] signed_product = $signed(es_rj_value) * $signed(es_rkd_value);
+    wire [63:0] unsigned_product = es_rj_value * es_rkd_value;
+    wire signed [31:0] signed_quotient = $signed(es_rj_value) / $signed(es_rkd_value);
+    wire [31:0] unsigned_quotient = es_rj_value / es_rkd_value;
+    wire signed [31:0] signed_remainder = $signed(es_rj_value) % $signed(es_rkd_value);
+    wire [31:0] unsigned_remainder = es_rj_value % es_rkd_value;
+    wire [31:0] es_result = es_muldiv_op[0] ? signed_product[31:0] :
+                            es_muldiv_op[1] ? signed_product[63:32] :
+                            es_muldiv_op[2] ? unsigned_product[63:32] :
+                            es_muldiv_op[3] ? signed_quotient :
+                            es_muldiv_op[4] ? unsigned_quotient :
+                            es_muldiv_op[5] ? signed_remainder :
+                            es_muldiv_op[6] ? unsigned_remainder :
+                            alu_result;
+
     assign data_sram_en    = (es_load_op || (es_mem_we != 2'b00)) && es_valid;
     assign data_sram_we    = es_valid ?
                              (es_mem_we == 2'b01 ? 4'b1111 :
@@ -107,15 +124,15 @@ module EXE_stage(
         es_ld_type,
         es_gr_we,
         es_dest,
-        alu_result,
+        es_result,
         es_pc
     };
 
     assign es_to_ds_bus = {
         es_valid && es_gr_we,
-        es_load_op,
+        es_load_op || !es_ready_go,
         es_dest,
-        alu_result
+        es_result
     };
 
 endmodule

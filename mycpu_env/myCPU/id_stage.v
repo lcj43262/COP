@@ -51,6 +51,15 @@ module ID_stage(
     assign {ds_inst, ds_pc} = fs_to_ds_bus_r;
 
     wire [11:0] alu_op;
+    wire [6:0] muldiv_op;
+    wire inst_mul_w;
+    wire inst_mulh_w;
+    wire inst_mulh_wu;
+    wire inst_div_w;
+    wire inst_div_wu;
+    wire inst_mod_w;
+    wire inst_mod_wu;
+    wire inst_muldiv;
 
     wire load_op; //加 载 信 号
     wire [2:0] ld_type;
@@ -221,6 +230,16 @@ module ID_stage(
     assign inst_sra_w = op_31_26_d[6'h00] & op_25_22_d[4'h0] &
                         op_21_20_d[2'h1] & op_19_15_d[5'h10];
     assign inst_pcaddu12i = op_31_26_d[6'h07] & ~ds_inst[25];
+    assign inst_mul_w = op_31_26_d[0] & op_25_22_d[0] & op_21_20_d[1] & op_19_15_d[5'h18];
+    assign inst_mulh_w = op_31_26_d[0] & op_25_22_d[0] & op_21_20_d[1] & op_19_15_d[5'h19];
+    assign inst_mulh_wu = op_31_26_d[0] & op_25_22_d[0] & op_21_20_d[1] & op_19_15_d[5'h1a];
+    assign inst_div_w = op_31_26_d[0] & op_25_22_d[0] & op_21_20_d[2] & op_19_15_d[0];
+    assign inst_mod_w = op_31_26_d[0] & op_25_22_d[0] & op_21_20_d[2] & op_19_15_d[1];
+    assign inst_div_wu = op_31_26_d[0] & op_25_22_d[0] & op_21_20_d[2] & op_19_15_d[2];
+    assign inst_mod_wu = op_31_26_d[0] & op_25_22_d[0] & op_21_20_d[2] & op_19_15_d[3];
+    assign muldiv_op = {inst_mod_wu, inst_mod_w, inst_div_wu, inst_div_w,
+                       inst_mulh_wu, inst_mulh_w, inst_mul_w};
+    assign inst_muldiv = |muldiv_op;
 
     /////////////////////////////////
     assign alu_op[ 0] = inst_add_w | inst_addi_w | inst_ld_w | inst_st_w |
@@ -265,7 +284,7 @@ module ID_stage(
                            inst_bltu | inst_bgeu | inst_st_w | inst_st_b |
                            inst_st_h;
 
-    assign rj_re = inst_add_w  | inst_sub_w | inst_slt   | inst_sltu |
+    assign rj_re = inst_muldiv | inst_add_w  | inst_sub_w | inst_slt   | inst_sltu |
                    inst_nor    | inst_and   | inst_or    | inst_xor  |
                    inst_slli_w | inst_srli_w| inst_srai_w| inst_addi_w |
                    inst_ld_w   | inst_st_w  | inst_ld_b  | inst_ld_h  |
@@ -275,7 +294,7 @@ module ID_stage(
                    inst_bgeu   | inst_slti  | inst_sltui | inst_andi |
                    inst_ori    | inst_xori  | inst_sll_w | inst_srl_w| inst_sra_w;
 
-    assign rkd_re = inst_add_w | inst_sub_w | inst_slt  | inst_sltu |
+    assign rkd_re = inst_muldiv | inst_add_w | inst_sub_w | inst_slt  | inst_sltu |
                     inst_nor   | inst_and   | inst_or   | inst_xor  |
                      inst_st_w  | inst_st_b  | inst_st_h  | inst_beq  | inst_bne  |
                      inst_blt   | inst_bge   | inst_bltu   | inst_bgeu  |
@@ -386,15 +405,15 @@ module ID_stage(
                     || inst_jirl
                     || inst_bl
                     || inst_b
-                    ) && ds_valid && ds_ready_go;
+                    ) && ds_valid && ds_ready_go && es_allowin;
     assign br_target = (inst_beq || inst_bne || inst_blt || inst_bge ||
                         inst_bltu || inst_bgeu || inst_bl || inst_b) ? (ds_pc + br_offs)
                                                                     : (rj_value + jirl_offs);
 
     assign br_bus = {br_taken , br_target};
 
-    //12+1+1+1+1+1+2+3+5+32+32+32+32+1=156
     assign ds_to_es_bus = {
+        muldiv_op ,     //7
         alu_op ,        //12
         load_op ,       //1
         src1_is_pc ,    //1
